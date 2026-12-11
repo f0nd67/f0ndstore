@@ -24,3 +24,24 @@ self.addEventListener("fetch", e => {
     }
   })());
 });
+self.addEventListener("push", e => {
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({type: "window", includeUncontrolled: true});
+    if (cs.some(c => c.visibilityState === "visible" && /[?&]tab=chat\b/.test(c.url))) return;
+    let role = "u";
+    try { const r = await (await caches.open("f0nd-meta")).match("/__role"); if (r) role = await r.text(); } catch (x) {}
+    const adm = role === "a";
+    await self.registration.showNotification("f0nd Store", {
+      body: adm ? "Có tin nhắn mới từ khách hàng" : "Admin đã trả lời bạn",
+      icon: "/icon-192.png", badge: "/icon-192.png", tag: "f0nd-chat", renotify: true, data: {url: "/?tab=chat"}
+    });
+  })());
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const cs = await self.clients.matchAll({type: "window", includeUncontrolled: true});
+    for (const c of cs) { if ("focus" in c) { try { await c.focus(); if ("navigate" in c) await c.navigate("/?tab=chat"); } catch (x) {} return; } }
+    await self.clients.openWindow("/?tab=chat");
+  })());
+});
